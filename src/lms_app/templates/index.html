@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NusantaraEdu Cloud — Academic LMS & IaaS Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Fira+Code:wght@500&display=swap" rel="stylesheet">
+    <style>
+        body { background-color: #F2F5F3; color: #1A2E2B; font-family: 'Plus Jakarta Sans', sans-serif; }
+        .mono { font-family: 'Fira Code', monospace; }
+        .sidebar-teal { background: linear-gradient(180deg, #0D3B36 0%, #082623 100%); }
+        .bento-card { background: #FFFFFF; border: 1px solid #DCE5E1; border-radius: 16px; box-shadow: 0 2px 10px rgba(13, 59, 54, 0.04); }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row">
+
+    <!-- Left Vertical Forest-Teal Sidebar Navigation -->
+    <aside class="sidebar-teal text-[#E6F0ED] w-full lg:w-72 p-6 flex flex-col justify-between shrink-0">
+        <div>
+            <div class="flex items-center gap-3 mb-8">
+                <div class="w-10 h-10 rounded-xl bg-[#D97706] flex items-center justify-center font-extrabold text-white text-lg">NE</div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight">NusantaraEdu</h1>
+                    <span class="text-xs text-emerald-300 mono">IAAS CLOUD PORTAL</span>
+                </div>
+            </div>
+
+            <nav class="space-y-2 text-sm font-semibold">
+                <a href="#overview" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-white/10 text-white">
+                    <span>[01]</span> Bento Gradebook & Lab
+                </a>
+                <a href="#quizSection" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-white/5 text-emerald-100/80">
+                    <span>[02]</span> Live Quiz & EFS Upload
+                </a>
+                <a href="#ledgerSection" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-white/5 text-emerald-100/80">
+                    <span>[03]</span> RDS Submissions Ledger
+                </a>
+            </nav>
+        </div>
+
+        <!-- Live EC2 Node Telemetry Panel -->
+        <div class="mt-8 bg-black/25 border border-white/10 rounded-xl p-4 text-xs space-y-2 mono">
+            <div class="text-amber-400 font-bold">INSTANCE TELEMETRY</div>
+            <div class="flex justify-between"><span>EC2 Host:</span> <span class="text-white">{{ hostname }}</span></div>
+            <div class="flex justify-between"><span>App Ver:</span> <span class="text-emerald-300">v{{ version }}</span></div>
+            <div class="flex justify-between"><span>DB Engine:</span> <span class="text-sky-300">{{ db_mode }}</span></div>
+            <div class="text-[11px] text-emerald-200/70 pt-1 border-t border-white/10">EFS Mount: {{ efs_dir }}</div>
+        </div>
+    </aside>
+
+    <!-- Main Bento Workspace -->
+    <main class="flex-1 p-5 sm:p-8 max-w-6xl mx-auto w-full space-y-6" id="overview">
+        <!-- Top Greeting & Load Balancer Indicator -->
+        <header class="bento-card p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+                <span class="inline-block px-2.5 py-1 text-xs font-bold mono rounded-md bg-emerald-100 text-emerald-900 mb-2">
+                    AUTO SCALING GROUP + ALB + AMAZON EFS + RDS MYSQL
+                </span>
+                <h2 class="text-2xl font-extrabold text-[#0D3B36]">Cloud Engineering Certification Portal</h2>
+                <p class="text-sm text-slate-500">Refresh the page to observe ALB distributing requests across healthy EC2 Auto Scaling nodes while sharing EFS files.</p>
+            </div>
+            <button onclick="loadSubmissions()" class="px-4 py-2.5 bg-[#0D3B36] hover:bg-[#13524B] text-white text-sm font-bold rounded-xl shrink-0">
+                Refresh EC2 & RDS State
+            </button>
+        </header>
+
+        <!-- Bento Stat Row -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div class="bento-card p-5">
+                <div class="text-xs font-bold text-slate-400 mono">SERVING EC2 INSTANCE</div>
+                <div id="statHost" class="text-lg font-extrabold text-[#0D3B36] mt-1 mono">{{ hostname }}</div>
+                <div class="text-xs text-emerald-600 mt-1 font-semibold">Health Check /health: 200 OK</div>
+            </div>
+            <div class="bento-card p-5">
+                <div class="text-xs font-bold text-slate-400 mono">TOTAL EXAM SUBMISSIONS</div>
+                <div id="statTotal" class="text-3xl font-extrabold text-[#D97706] mt-1">0</div>
+                <div class="text-xs text-slate-500 mt-1">Persisted in Amazon RDS MySQL</div>
+            </div>
+            <div class="bento-card p-5">
+                <div class="text-xs font-bold text-slate-400 mono">SHARED EFS ARTIFACTS</div>
+                <div id="statEfsCount" class="text-3xl font-extrabold text-[#0D3B36] mt-1">{{ efs_files|length }}</div>
+                <div class="text-xs text-slate-500 mt-1">Accessible by every ASG instance</div>
+            </div>
+        </div>
+
+        <!-- Quiz Submission + EFS Shared File Upload Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6" id="quizSection">
+            <!-- Left 7 Cols: Submit Quiz & Artifact to EFS + RDS -->
+            <div class="lg:col-span-7 bento-card p-6">
+                <h3 class="text-lg font-bold text-[#0D3B36] mb-1">Submit Practical Assessment & Upload Lab Proof</h3>
+                <p class="text-xs text-slate-500 mb-4">Scores go to <b>Amazon RDS MySQL</b>; uploaded files save directly onto the shared <b>Amazon EFS</b> mount.</p>
+
+                <form id="subForm" onsubmit="event.preventDefault(); submitExam();" class="space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">Student Full Name</label>
+                            <input id="stName" type="text" required placeholder="e.g. Rina Wijaya"
+                                   class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-[#0D3B36]">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">Academic Email</label>
+                            <input id="stEmail" type="email" required placeholder="rina@smk.sch.id"
+                                   class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-[#0D3B36]">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">Certification Module</label>
+                            <select id="stModule" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm bg-white">
+                                <option value="AWS-IAAS-101">AWS-IAAS-101 (VPC & EC2)</option>
+                                <option value="AWS-ASG-202">AWS-ASG-202 (Auto Scaling)</option>
+                                <option value="AWS-EFS-303">AWS-EFS-303 (Shared Storage)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">Practical Score (0 - 100)</label>
+                            <input id="stScore" type="number" min="0" max="100" value="94" required
+                                   class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Upload Screenshot / Lab Artifact (Stored on Amazon EFS)</label>
+                        <input id="stFile" type="file"
+                               class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:font-bold file:bg-amber-100 file:text-amber-900 hover:file:bg-amber-200">
+                    </div>
+
+                    <button id="submitBtn" type="submit"
+                            class="w-full py-2.5 bg-[#D97706] hover:bg-[#B45309] text-white font-bold rounded-xl text-sm transition">
+                        Save Grade to RDS & Upload File to EFS
+                    </button>
+                </form>
+            </div>
+
+            <!-- Right 5 Cols: Shared Amazon EFS Browser -->
+            <div class="lg:col-span-5 bento-card p-6 flex flex-col">
+                <h3 class="text-lg font-bold text-[#0D3B36] mb-1">Shared Amazon EFS File Browser</h3>
+                <p class="text-xs text-slate-500 mb-4">Files uploaded on one EC2 node are immediately visible on all other instances.</p>
+                <div id="efsList" class="space-y-2 flex-1 overflow-y-auto max-h-60">
+                    <div class="text-xs text-slate-400 mono">Scanning EFS mount...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RDS Ledger Table -->
+        <section class="bento-card p-6" id="ledgerSection">
+            <h3 class="text-lg font-bold text-[#0D3B36] mb-3">Live Gradebook Ledger (Amazon RDS MySQL)</h3>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="border-b border-slate-200 text-xs text-slate-500 mono">
+                            <th class="py-2 pr-4">ID</th>
+                            <th class="py-2 pr-4">Student</th>
+                            <th class="py-2 pr-4">Module</th>
+                            <th class="py-2 pr-4">Score</th>
+                            <th class="py-2 pr-4">Status</th>
+                            <th class="py-2 pr-4">EFS File</th>
+                            <th class="py-2">Served By EC2</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ledgerBody" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+<script>
+async function submitExam() {
+    const btn = document.getElementById("submitBtn");
+    btn.disabled = true;
+    btn.innerText = "Saving to RDS & EFS...";
+
+    const formData = new FormData();
+    formData.append("student_name", document.getElementById("stName").value);
+    formData.append("student_email", document.getElementById("stEmail").value);
+    formData.append("module_code", document.getElementById("stModule").value);
+    formData.append("score_pct", document.getElementById("stScore").value);
+    const fileInput = document.getElementById("stFile");
+    if (fileInput.files.length > 0) {
+        formData.append("assignment_file", fileInput.files[0]);
+    }
+
+    try {
+        const res = await fetch("/api/submissions", { method: "POST", body: formData });
+        if (res.ok) {
+            document.getElementById("stName").value = "";
+            document.getElementById("stEmail").value = "";
+            document.getElementById("stFile").value = "";
+            loadSubmissions();
+        } else {
+            alert("Submission failed.");
+        }
+    } finally {
+        btn.disabled = false;
+        btn.innerText = "Save Grade to RDS & Upload File to EFS";
+    }
+}
+
+async function loadSubmissions() {
+    const res = await fetch("/api/submissions");
+    const data = await res.json();
+    document.getElementById("statHost").innerText = data.ec2_host;
+    document.getElementById("statTotal").innerText = data.submissions.length;
+    document.getElementById("statEfsCount").innerText = (data.efs_files || []).length;
+
+    const efsBox = document.getElementById("efsList");
+    if (!data.efs_files || data.efs_files.length === 0) {
+        efsBox.innerHTML = '<div class="text-xs text-slate-400 border border-dashed border-slate-300 rounded-xl p-4 text-center">No files uploaded to EFS yet.</div>';
+    } else {
+        efsBox.innerHTML = data.efs_files.map(fn => `
+            <a href="/efs/${encodeURIComponent(fn)}" target="_blank"
+               class="flex justify-between items-center p-2.5 rounded-xl bg-[#F2F5F3] hover:bg-emerald-50 border border-slate-200 text-xs mono">
+                <span class="font-semibold text-[#0D3B36] truncate">${fn}</span>
+                <span class="text-amber-700 font-bold">Download</span>
+            </a>
+        `).join("");
+    }
+
+    const tbody = document.getElementById("ledgerBody");
+    tbody.innerHTML = data.submissions.map(s => `
+        <tr>
+            <td class="py-2.5 pr-4 mono text-xs font-bold text-[#0D3B36]">${s.submission_id}</td>
+            <td class="py-2.5 pr-4 font-semibold">${s.student_name}</td>
+            <td class="py-2.5 pr-4 mono text-xs">${s.module_code}</td>
+            <td class="py-2.5 pr-4 font-bold">${s.score_pct}%</td>
+            <td class="py-2.5 pr-4"><span class="px-2 py-0.5 rounded text-xs font-bold ${s.grade_status === 'PASSED' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${s.grade_status}</span></td>
+            <td class="py-2.5 pr-4 text-xs mono text-slate-500">${s.attachment_name || '-'}</td>
+            <td class="py-2.5 text-xs mono text-amber-700">${s.served_by_ec2}</td>
+        </tr>
+    `).join("");
+}
+
+window.onload = loadSubmissions;
+</script>
+</body>
+</html>

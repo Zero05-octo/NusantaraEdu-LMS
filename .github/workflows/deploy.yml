@@ -1,0 +1,74 @@
+name: NusantaraEdu IaaS CI/CD (S3 + SSM Run Command)
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+env:
+  AWS_REGION: us-east-1
+  DEPLOY_BUCKET: ${{ vars.DEPLOY_BUCKET }}
+
+jobs:
+  ci-test:
+    name: CI - Lint & PyTest (>80% Coverage)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Dependencies
+        run: |
+          cd src/lms_app
+          pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Flake8 Syntax Check
+        run: |
+          cd src/lms_app
+          flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
+
+      - name: Run Unit Tests
+        run: |
+          cd src/lms_app
+          pytest tests/ --cov=. --cov-fail-under=80 -v
+
+  cd-deploy-ec2:
+    name: CD - Package Release & Roll Out via AWS SSM
+    needs: ci-test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials (Learner Lab)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Package & Upload Application Artifact to S3
+        run: |
+          cd src/lms_app
+          zip -r ../../nusantaraedu-latest.zip . -x "tests/*" "__pycache__/*"
+          cd ../..
+          aws s3 cp nusantaraedu-latest.zip s3://${{ env.DEPLOY_BUCKET }}/releases/nusantaraedu-latest.zip
+
+      - name: Trigger Rolling Restart on Auto Scaling EC2 Fleet via SSM
+        run: |
+          aws ssm send-command \
+            --document-name "AWS-RunShellScript" \
+            --targets "Key=tag:Project,Values=NusantaraEdu" \
+            --parameters 'commands=["aws s3 cp s3://'${{ env.DEPLOY_BUCKET }}'/releases/nusantaraedu-latest.zip /tmp/app.zip","unzip -o /tmp/app.zip -d /opt/nusantaraedu","pip3 install -r /opt/nusantaraedu/requirements.txt","systemctl restart nusantaraedu"]' \
+            --region ${{ env.AWS_REGION }}
