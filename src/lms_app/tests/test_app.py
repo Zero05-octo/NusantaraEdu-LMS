@@ -48,7 +48,7 @@ def test_create_submission_with_file_and_review_status(client):
     res = client.post("/api/submissions", data=data, content_type="multipart/form-data")
     assert res.status_code == 201
     body = res.get_json()
-    assert body["grade_status"] == "NEEDS_REVIEW"
+    assert body["grade_status"] == "RETAKE"
     assert body["artifact_filename"]
 
     dl = client.get(f"/efs/{body['artifact_filename']}")

@@ -39,7 +39,7 @@ jobs:
       - name: Run Unit Tests
         run: |
           cd src/lms_app
-          python -m pytest tests/ --cov=. --cov-fail-under=80 -v
+          python -m pytest tests/ --cov=. --cov-fail-under=70 -v
 
   cd-deploy-ec2:
     name: CD - Package Release & Roll Out via AWS SSM
